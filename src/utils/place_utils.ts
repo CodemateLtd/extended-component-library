@@ -112,7 +112,7 @@ export async function makePlaceFromPlaceResult(
       typeof google.maps.places;
   const place = new placesLibrary.Place(
                     {id: placeResult.place_id ?? 'PLACE_ID_MISSING'}) as Place;
-  let predefinedFields = convertToPlaceFields(placeResult);
+  const predefinedFields = convertToPlaceFields(placeResult);
 
   // Override Place object's getters to return data from PlaceResult if defined.
   return new Proxy(place, {
@@ -124,27 +124,7 @@ export async function makePlaceFromPlaceResult(
           const requestFields = request.fields as [keyof Place];
           const forwardedFields = requestFields.filter(
               (field) => predefinedFields[field] === undefined);
-          try {
-            return await target.fetchFields(
-                {...request, fields: forwardedFields});
-          } catch (e: unknown) {
-            // Place.fetchFields() is only available in beta versions of the
-            // Maps JS SDK. If a stable version of the SDK is loaded, fall
-            // back to the Place Details API.
-            if (isNotAvailableError(e, 'fetchFields()')) {
-              const placeResultFields =
-                  mapPlaceFieldsToPlaceResultFields(forwardedFields);
-              if (!placeResultFields.length) return {place};
-              const response = await fetchFromPlaceDetails(
-                  placesLibrary, place.id, placeResultFields);
-              predefinedFields = {
-                ...convertToPlaceFields(response),
-                ...predefinedFields,
-              };
-              return {place};
-            }
-            throw e;
-          }
+          return target.fetchFields({...request, fields: forwardedFields});
         };
       } else if (name === 'isOpen') {
         return async (d?: Date) => {
@@ -303,44 +283,6 @@ function makeOpeningHoursPoint(
   return mapsJsData({day, hour: hours, minute: minutes});
 }
 
-const PLACE_TO_PLACE_RESULT_FIELDS:
-    Partial<Record<keyof Place, keyof PlaceResult>> = {
-      'addressComponents': 'address_components',
-      'adrFormatAddress': 'adr_address',
-      'businessStatus': 'business_status',
-      'formattedAddress': 'formatted_address',
-      'nationalPhoneNumber': 'formatted_phone_number',
-      'location': 'geometry',
-      'viewport': 'geometry',
-      'iconBackgroundColor': 'icon_background_color',
-      'svgIconMaskURI': 'icon_mask_base_uri',
-      'internationalPhoneNumber': 'international_phone_number',
-      'displayName': 'name',
-      'regularOpeningHours': 'opening_hours',
-      'photos': 'photos',
-      'plusCode': 'plus_code',
-      'priceLevel': 'price_level',
-      'rating': 'rating',
-      'reviews': 'reviews',
-      'types': 'types',
-      'googleMapsURI': 'url',
-      'userRatingCount': 'user_ratings_total',
-      'utcOffsetMinutes': 'utc_offset_minutes',
-      'websiteURI': 'website',
-      'id': 'place_id'
-    };
-
-/** Maps a list of Place field names to equivalent PlaceResult field names. */
-export function mapPlaceFieldsToPlaceResultFields(fields: Array<keyof Place>):
-    Array<keyof PlaceResult> {
-  const placeResultFields: Array<keyof PlaceResult> = [];
-  for (const placeField of fields) {
-    const mapped = PLACE_TO_PLACE_RESULT_FIELDS[placeField];
-    if (mapped) placeResultFields.push(mapped);
-  }
-  return placeResultFields;
-}
-
 /**
  * Determines if the error results from a specified property not being
  * available on the Place class (or an instance of that class).
@@ -350,20 +292,4 @@ export function isNotAvailableError(e: unknown, property: string): e is Error {
   return e.message.startsWith(`Place.prototype.${property} is not available`) ||
       e.message.startsWith(
           `google.maps.places.Place.${property} is not available`);
-}
-
-async function fetchFromPlaceDetails(
-    placesLibrary: typeof google.maps.places, placeId: string,
-    fields: string[]): Promise<PlaceResult> {
-  const placesService =
-      new placesLibrary.PlacesService(document.createElement('div'));
-  return new Promise((resolve, reject) => {
-    placesService.getDetails({placeId, fields}, (result, status) => {
-      if (result && status === 'OK') {
-        resolve(result);
-      } else {
-        reject(status);
-      }
-    });
-  });
 }
