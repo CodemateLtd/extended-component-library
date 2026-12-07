@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {ComputeRouteMatrixRequest, ComputeRoutesRequest, ComputeRoutesResponse, LatLng, LatLngLiteral, Place, PlaceResult, SearchByTextRequest} from '../utils/googlemaps_types.js';
+import {ComputeRouteMatrixRequest, ComputeRoutesRequest, ComputeRoutesResponse, LatLng, LatLngLiteral, Place, SearchByTextRequest} from '../utils/googlemaps_types.js';
 
 import {makeFakeAutocomplete} from './fake_autocomplete.js';
 import {FakeAdvancedMarkerElement, FakeMapElement} from './fake_gmp_components.js';
@@ -24,15 +24,6 @@ export class FakeGoogleMapsHarness {
    */
   placeConstructor = (options: google.maps.places.PlaceOptions) =>
       makeFakePlace({id: options.id});
-
-  /**
-   * Override this function to control the response of a
-   * `google.maps.places.PlacesService.getDetails()` request.
-   */
-  getDetailsHandler = (request: google.maps.places.PlaceDetailsRequest) => ({
-    result: {} as PlaceResult,
-    status: 'OK',
-  });
 
   /**
    * Override this function to control the response of a
@@ -117,17 +108,6 @@ export class FakeGoogleMapsHarness {
 
           static searchByText(request: SearchByTextRequest) {
             return Promise.resolve(harness.searchByTextHandler(request));
-          }
-        },
-
-        PlacesService: class {
-          getDetails(
-              options: google.maps.places.PlaceDetailsRequest,
-              callback: (
-                  a: PlaceResult|null,
-                  b: google.maps.places.PlacesServiceStatus) => void) {
-            const {result, status} = harness.getDetailsHandler(options);
-            callback(result, status as google.maps.places.PlacesServiceStatus);
           }
         }
       },
