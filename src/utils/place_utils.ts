@@ -135,7 +135,13 @@ export async function makePlaceFromPlaceResult(
               d
             ]);
           } catch (e: unknown) {
-            if (isNotAvailableError(e, 'isOpen()')) return isOpen(receiver, d);
+            // Outside the beta channel, the SDK's isOpen() throws. Fall back to
+            // the library's calculation when the place already holds the data
+            // it needs; otherwise the error may come from fetching that data,
+            // so propagate it.
+            if (hasDataForOpeningCalculations(receiver)) {
+              return isOpen(receiver, d);
+            }
             throw e;
           }
         };
@@ -281,15 +287,4 @@ function makeOpeningHoursPoint(
     {day, hours, minutes}: google.maps.places.PlaceOpeningHoursTime):
     google.maps.places.OpeningHoursPoint {
   return mapsJsData({day, hour: hours, minute: minutes});
-}
-
-/**
- * Determines if the error results from a specified property not being
- * available on the Place class (or an instance of that class).
- */
-export function isNotAvailableError(e: unknown, property: string): e is Error {
-  if (!(e instanceof Error)) return false;
-  return e.message.startsWith(`Place.prototype.${property} is not available`) ||
-      e.message.startsWith(
-          `google.maps.places.Place.${property} is not available`);
 }
